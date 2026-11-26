@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from core.models import CreatePost
 from .models import CreatorLink,CreatorUser,Blocklist
 
 class CreatorUserSerializer(serializers.ModelSerializer):
@@ -66,3 +67,25 @@ class BlocklistSerializer(serializers.ModelSerializer):
                 'You cannot block yourself.'
             )
         return value
+
+class DashboardPostSerializer(serializers.ModelSerializer):
+    user = CreatorUserSerializer(read_only=True)
+    class Meta:
+        model = CreatePost
+        fields = [
+            'id',
+            'user',
+            'community',
+            'title',
+            'content',
+            'file',
+            'is_allowed',
+            'created_at',
+            'published_at'
+        ]
+        read_only_fields = ['id','user','is_allowed',
+                            'created_at','published_at']
+
+class DashboardSerializer(serializers.Serializer):
+    user = CreatorUserSerializer(read_only=True)
+    posts = DashboardPostSerializer(many=True, read_only=True)

@@ -5,10 +5,12 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from django.contrib.auth import authenticate
 from rest_framework_simplejwt.tokens import RefreshToken
+from core.models import CreatePost
 from .models import CreatorUser,CreatorLink,Blocklist
 from .serializers import (CreatorLinkSerializer, CreatorUserSerializer,
-                          LoginSerializer, ProfileSerializer,BlocklistSerializer)
-from rest_framework.generics import RetrieveUpdateAPIView
+                          LoginSerializer, ProfileSerializer, BlocklistSerializer,
+                          DashboardSerializer,DashboardPostSerializer)
+from rest_framework.generics import RetrieveUpdateAPIView,ListAPIView
 
 
 class SignUpView(APIView):
@@ -72,7 +74,7 @@ class CreatorLinkViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         return self.queryset.filter(creator=self.request.user).all()
 
-class ProfileViewSet(RetrieveUpdateAPIView):
+class ProfileView(RetrieveUpdateAPIView):
     serializer_class = ProfileSerializer
     permission_classes = [permissions.IsAuthenticated]
 
@@ -88,3 +90,19 @@ class BlocklistViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         return self.queryset.filter(blocker=self.request.user)
+
+
+class DashboardView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        posts = CreatePost.objects.filter(
+            user=request.user
+        ).order_by('-created_at')
+
+        data = {
+            'user': request.user,
+            'posts': posts
+        }
+
+        return Response(DashboardSerializer(data).data)

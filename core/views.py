@@ -1,9 +1,6 @@
-from typing import Any
-
-from rest_framework import serializers, status
+from rest_framework import serializers
 from rest_framework import viewsets
 from rest_framework.decorators import action
-from rest_framework.request import Request
 from rest_framework.response import Response
 from .models import (Community, CreatePost, Comment, ReportComment,
                      Like, Membership, ReportPost, MemberStatus,
@@ -12,6 +9,8 @@ from .serialiserz import (CommunitySerializer, CreatePostSerializer, ReportPostS
     MembershipSerializer, ReportCommentSerializer, CommentSerializer,
                           TagSerializer,BookmarkSerializer)
 from django.db import transaction
+from django.db.models import Q
+from django.utils import timezone
 
 class CommunityViewSet(viewsets.ModelViewSet):
     queryset = Community.objects.all()
@@ -59,7 +58,48 @@ class CreatePostViewSet(viewsets.ModelViewSet):
     serializer_class = CreatePostSerializer
 
     def get_queryset(self):
-        return CreatePost.objects.filter(is_allowed=True)
+        user = self.request.user
+
+        if self.action in ['pending_posts', 'post_approve']:
+            return CreatePost.objects.filter(
+                community__required_post_approval=True
+            ).filter(
+                Q(community__owner=user) |
+                Q(
+                    community__memberships__user=user,
+                    community__memberships__role__in=['admin', 'manager']
+                )
+            ).distinct()
+
+        return CreatePost.objects.filter(user=user)
+
+
+    @action(detail=False, methods=['get'])
+    def pending_posts(self, request):
+        user = self.request.user
+        posts = self.get_queryset().filter(
+            is_allowed=False,
+            community__required_post_approval=True,
+        ).filter(
+            Q(community__owner=user) |
+            Q(community__memberships__user=user,
+              community__memberships__role__in=['admin', 'manager'])
+        ).distinct()
+        return Response(CreatePostSerializer(posts, many=True).data)
+    # we need add a reject model and also work with celery ! if post
+    # did not approve after N time automatically delete from
+    # pending and show it in rejected model
+    @action(detail=True, methods=['patch'])
+    def post_approve(self, request, pk=None):
+        post = self.get_object()
+        community = post.community
+        post.is_allowed = True
+        post.published_at = timezone.now()
+        post.save(update_fields=['is_allowed', 'published_at'])
+
+        return Response({'detail': 'Post is approved.'})
+
+
 
 
     def perform_create(self, serializer):
@@ -73,9 +113,15 @@ class CreatePostViewSet(viewsets.ModelViewSet):
         if not is_owner and not is_member:
             raise serializers.ValidationError({'detail': 'You must be a member of this community to post.'})
 
-
-        serializer.save(user=self.request.user,
-                        is_allowed = not community.required_post_approval)
+        serializer.save(
+            user=self.request.user,
+            is_allowed=not community.required_post_approval,
+            published_at=(
+                timezone.now()
+                if not community.required_post_approval
+                else None
+            )
+        )
     
 class ReportPostViewSet(viewsets.ModelViewSet):
     queryset = ReportPost.objects.all()
