@@ -8,9 +8,10 @@ from accounts.models import Blocklist
 from core.models import CreatePost
 from core.serialiserz import CreatePostSerializer
 from django.db.models import Q
-
+from rest_framework.permissions import IsAuthenticated
 class HomeViewSet(ListAPIView):
     serializer_class = CreatePostSerializer
+    permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
         user = self.request.user
@@ -35,6 +36,7 @@ class HomeViewSet(ListAPIView):
 
 class ExploreViewSet(ListAPIView):
     serializer_class = CreatePostSerializer
+    permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
         user = self.request.user

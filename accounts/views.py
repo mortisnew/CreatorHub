@@ -67,6 +67,7 @@ class LogoutView(APIView):
 class CreatorLinkViewSet(viewsets.ModelViewSet):
     queryset = CreatorLink.objects.all()
     serializer_class = CreatorLinkSerializer
+    permission_classes = [permissions.IsAuthenticated]
 
     def perform_create(self, serializer):
         serializer.save(creator=self.request.user)
@@ -84,6 +85,7 @@ class ProfileView(RetrieveUpdateAPIView):
 class BlocklistViewSet(viewsets.ModelViewSet):
     queryset = Blocklist.objects.all()
     serializer_class = BlocklistSerializer
+    permission_classes = [permissions.IsAuthenticated]
 
     def perform_create(self, serializer):
         serializer.save(blocker=self.request.user)
