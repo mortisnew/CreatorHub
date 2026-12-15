@@ -164,3 +164,13 @@ class IsObjectOwner(BasePermission):
         if request.method in SAFE_METHODS:
             return True
         return is_object_owner(request.user, obj)
+
+
+
+class IsSuperAdmin(BasePermission):
+    def has_permission(self, request, view):
+        return bool(
+            request.user and
+            request.user.is_authenticated and
+            request.user.is_superuser
+        )

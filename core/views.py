@@ -3,6 +3,8 @@ from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.generics import _MT_co
 from rest_framework.response import Response
+from dashboard.models import ModerationAction
+from dashboard.models import ReportReview
 from .models import (Community, CreatePost, Comment, ReportComment,
                      Like, Membership, ReportPost, MemberStatus,
                      Tag,BookMark)
@@ -189,8 +191,20 @@ class ReportPostViewSet(viewsets.ModelViewSet):
     serializer_class = ReportPostSerializer
     permission_classes = [IsAuthenticated, ObjectsOwner]
 
+    @transaction.atomic
     def perform_create(self, serializer):
-        serializer.save(user=self.request.user)
+        report = serializer.save(user=self.request.user)
+
+        ReportReview.objects.create(
+            post_report=report
+        )
+        ModerationAction.objects.create(
+            moderator=self.request.user,
+            post=report,
+            action_type=ModerationAction.ActionType.POST_REPORTED,
+            description='Post reported by user.'
+        )
+
 
     def get_queryset(self) -> QuerySet[_MT_co]:
         return self.queryset.filter(user=self.request.user)
@@ -219,8 +233,19 @@ class ReportCommentViewSet(viewsets.ModelViewSet):
     serializer_class = ReportCommentSerializer
     permission_classes = [IsAuthenticated, ObjectsOwner]
 
+    @transaction.atomic
     def perform_create(self, serializer):
-        serializer.save(user=self.request.user)
+        report = serializer.save(user=self.request.user)
+
+        ReportReview.objects.create(
+            comment_report=report
+        )
+        ModerationAction.objects.create(
+            moderator=self.request.user,
+            comment=report,
+            action_type=ModerationAction.ActionType.COMMENT_REPORTED,
+            description='comment reported by user.'
+        )
 
     def get_queryset(self):
         return self.queryset.filter(user=self.request.user)
